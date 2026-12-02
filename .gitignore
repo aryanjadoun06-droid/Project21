@@ -1,0 +1,11 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+dataset/
+runs/
+wandb/
+.ipynb_checkpoints/
+*.log
+.env
+.vscode/
