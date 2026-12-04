@@ -1,0 +1,1 @@
+"""PillVision AI application package."""

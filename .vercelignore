@@ -1,0 +1,16 @@
+/.venv/
+/venv/
+/env/
+__pycache__/
+*.py[cod]
+/.pytest_cache/
+/datasets/
+/runs/
+/models/
+/tests/
+/reports/*.pdf
+/app/data/drugs.db
+/app/data/tmp/
+/app/weights/*.pt
+/.env
+/.git/

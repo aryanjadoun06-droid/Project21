@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ app_name }} — On-Device Polypharmacy Safety Audit Engine</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
+</head>
+<body>
+    <div class="app-shell">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar" id="sidebar" aria-label="Primary Navigation">
+            <div class="sidebar-brand">
+                <div class="brand-mark" aria-hidden="true">PV</div>
+                <div>
+                    <div class="brand-title">{{ app_name }}</div>
+                    <div class="brand-sub">Safety Audit v{{ app_version }}</div>
+                </div>
+            </div>
+
+            <nav class="nav-menu" role="tablist">
+                <button class="nav-item active" data-view="overview" type="button">
+                    <span class="nav-dot" aria-hidden="true"></span>Overview
+                </button>
+                <button class="nav-item" data-view="scan" type="button">
+                    <span class="nav-dot" aria-hidden="true"></span>New Scan
+                </button>
+                <button class="nav-item" data-view="history" type="button">
+                    <span class="nav-dot" aria-hidden="true"></span>Medication History
+                </button>
+                <button class="nav-item" data-view="reports" type="button">
+                    <span class="nav-dot" aria-hidden="true"></span>Safety Reports
+                </button>
+                <button class="nav-item" data-view="database" type="button">
+                    <span class="nav-dot" aria-hidden="true"></span>Drug Database
+                </button>
+                <button class="nav-item" data-view="settings" type="button">
+                    <span class="nav-dot" aria-hidden="true"></span>Settings
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="privacy-pill">
+                    <strong>100% On-Device</strong>
+                    <span>Photos are not retained permanently by default.</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <div class="main-area">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button id="mobile-menu-btn" class="btn btn-icon" type="button" aria-label="Toggle navigation">
+                        ☰
+                    </button>
+                    <div>
+                        <h1 id="page-title">Safety Overview</h1>
+                        <p class="topbar-subtitle">On-Device Polypharmacy Multi-Pill Identification &amp; Interaction Audit</p>
+                    </div>
+                </div>
+                <div class="topbar-right">
+                    <span id="offline-indicator" class="badge badge-local">Offline-First Local</span>
+                    <span id="overall-status-badge" class="badge badge-neutral">Checking system...</span>
+                    <div class="profile-chip" title="Local Caregiver Workstation">
+                        <span class="profile-avatar" aria-hidden="true">CG</span>
+                        <span class="profile-label">Caregiver Mode</span>
+                    </div>
+                </div>
+            </header>
+
+            <main class="content">
+                <div id="global-toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+                <!-- VIEW 1: OVERVIEW -->
+                <section id="view-overview" class="view-section active">
+                    <div class="hero-banner">
+                        <div>
+                            <span class="pill-tag">Caregiver Safety Workflow</span>
+                            <h2>Photograph → Detect → Confirm → Audit → Safety Report</h2>
+                            <p>
+                                Upload a single photograph of loose oral medications to detect pill instances,
+                                review candidates against the local SQLite drug catalogue, and check for drug
+                                interactions, duplicates, and schedule conflicts offline.
+                            </p>
+                        </div>
+                        <div class="hero-cta">
+                            <button id="cta-start-scan" class="btn btn-primary btn-lg" type="button">
+                                + Start New Pill Scan
+                            </button>
+                            <a class="btn btn-secondary" href="/docs" target="_blank" rel="noopener">
+                                API Docs
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="kpi-grid">
+                        <article class="kpi-card">
+                            <span class="kpi-label">Total Scans</span>
+                            <strong id="kpi-total-scans" class="kpi-value">0</strong>
+                            <span class="kpi-note">Recorded locally in SQLite</span>
+                        </article>
+                        <article class="kpi-card">
+                            <span class="kpi-label">Pills Detected</span>
+                            <strong id="kpi-pills-detected" class="kpi-value">0</strong>
+                            <span class="kpi-note">Across verified sessions</span>
+                        </article>
+                        <article class="kpi-card">
+                            <span class="kpi-label">Safety Alerts</span>
+                            <strong id="kpi-safety-alerts" class="kpi-value">0</strong>
+                            <span class="kpi-note">Interactions, duplicates &amp; timing</span>
+                        </article>
+                        <article class="kpi-card">
+                            <span class="kpi-label">Safety Reports</span>
+                            <strong id="kpi-reports-count" class="kpi-value">0</strong>
+                            <span class="kpi-note">Downloadable PDF audits</span>
+                        </article>
+                    </div>
+
+                    <div class="overview-split">
+                        <section class="card">
+                            <div class="card-header">
+                                <h3>Quick Upload Medication Photo</h3>
+                                <span class="muted-text">JPG, JPEG, or PNG</span>
+                            </div>
+                            <p class="muted-text">
+                                Jump straight to the multi-pill scanner or inspect recent medication audit activity.
+                            </p>
+                            <div class="quick-actions">
+                                <button id="overview-go-scan-btn" class="btn btn-primary" type="button">
+                                    Open Scanner &amp; Upload Photo
+                                </button>
+                                <button id="overview-go-drugs-btn" class="btn btn-secondary" type="button">
+                                    Browse Local Drug Catalogue
+                                </button>
+                            </div>
+                        </section>
+
+                        <section class="card">
+                            <div class="card-header">
+                                <h3>Recent Scans</h3>
+                                <button id="refresh-overview-btn" class="btn btn-sm btn-secondary" type="button">
+                                    Refresh
+                                </button>
+                            </div>
+                            <div id="overview-recent-scans" class="list-stack">
+                                <p class="muted-text">No scans recorded yet. Start a scan to see results here.</p>
+                            </div>
+                        </section>
+                    </div>
+                </section>
+
+                <!-- VIEW 2: NEW SCAN -->
+                <section id="view-scan" class="view-section">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h3>Step 1 — Upload Medication Photograph</h3>
+                                <p class="muted-text">Processed strictly on your local machine; original photos are not retained permanently.</p>
+                            </div>
+                            <span id="model-availability-pill" class="badge badge-neutral">Checking vision model...</span>
+                        </div>
+
+                        <div id="drop-zone" class="drop-zone" tabindex="0" role="button" aria-label="Upload pill photograph">
+                            <input id="file-input" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden>
+                            <div id="drop-zone-empty" class="drop-zone-empty">
+                                <div class="upload-icon" aria-hidden="true">📷</div>
+                                <p class="drop-title">Drag &amp; drop a pill tray photograph here</p>
+                                <p class="muted-text">or click to browse (JPG, JPEG, PNG — max 10 MB)</p>
+                                <button id="browse-file-btn" class="btn btn-secondary" type="button">Choose Image</button>
+                            </div>
+                            <div id="preview-wrapper" class="preview-wrapper hidden">
+                                <img id="image-preview" alt="Selected medication photograph preview">
+                                <div class="preview-meta">
+                                    <span id="preview-filename" class="preview-name"></span>
+                                    <div class="preview-actions">
+                                        <button id="replace-image-btn" class="btn btn-sm btn-secondary" type="button">Replace</button>
+                                        <button id="remove-image-btn" class="btn btn-sm btn-danger-outline" type="button">Remove</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="scan-controls-bar">
+                            <label class="checkbox-label">
+                                <input id="demo-mode-checkbox" type="checkbox">
+                                <span>
+                                    Enable <strong>Demo Contour Segmentation</strong> if <code>best.onnx</code> weights are missing
+                                    <small class="muted-text">(clearly marked as non-YOLO test segmentation)</small>
+                                </span>
+                            </label>
+                            <div class="scan-submit-group">
+                                <button id="analyze-photo-btn" class="btn btn-primary btn-lg" type="button" disabled>
+                                    Analyze Photograph
+                                </button>
+                            </div>
+                        </div>
+                        <div id="scan-error-alert" class="alert alert-error hidden" role="alert"></div>
+                    </div>
+
+                    <!-- Detection Results -->
+                    <div id="detection-results-card" class="card hidden">
+                        <div class="card-header">
+                            <div>
+                                <h3>Step 2 — Visual Pill Detection &amp; Caregiver Confirmation</h3>
+                                <p id="detection-status-text" class="muted-text"></p>
+                            </div>
+                            <div class="metrics-inline">
+                                <span class="metric-chip">Detections: <strong id="det-count-val">0</strong></span>
+                                <span class="metric-chip">Latency: <strong id="det-latency-val">0 ms</strong></span>
+                                <span id="det-mode-badge" class="badge badge-neutral">Mode</span>
+                            </div>
+                        </div>
+
+                        <div id="model-missing-box" class="alert alert-warn hidden"></div>
+
+                        <div class="image-compare-grid">
+                            <div class="image-panel">
+                                <h4>Original Upload</h4>
+                                <img id="compare-original-img" alt="Original uploaded pill photograph">
+                            </div>
+                            <div class="image-panel">
+                                <h4>Annotated Detections</h4>
+                                <img id="compare-annotated-img" alt="Annotated image with bounding boxes">
+                            </div>
+                        </div>
+
+                        <div class="confirmation-toolbar">
+                            <h4>Detected Pills &amp; Manual Medication Assignment</h4>
+                            <div class="toolbar-actions">
+                                <button id="add-manual-med-btn" class="btn btn-sm btn-secondary" type="button">
+                                    + Add Medication Manually
+                                </button>
+                                <button id="clear-scan-photos-btn" class="btn btn-sm btn-danger-outline" type="button">
+                                    Purge Session Image Cache
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="detections-list" class="detections-list"></div>
+
+                        <div class="audit-launch-bar">
+                            <label class="checkbox-label">
+                                <input id="use-slm-checkbox" type="checkbox" checked>
+                                <span>Generate plain-language caregiver summary (local Ollama SLM with deterministic fallback)</span>
+                            </label>
+                            <button id="run-audit-btn" class="btn btn-primary btn-lg" type="button">
+                                Run Medication Safety Audit
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Audit & Report Results -->
+                    <div id="audit-results-card" class="card hidden">
+                        <div class="card-header">
+                            <div>
+                                <h3>Step 3 — Medication Safety Audit &amp; Caregiver Report</h3>
+                                <p id="audit-meta-text" class="muted-text"></p>
+                            </div>
+                            <div class="report-actions">
+                                <span id="audit-risk-badge" class="badge badge-neutral">Pending</span>
+                                <a id="download-pdf-btn" class="btn btn-primary hidden" href="#" download>
+                                    Download PDF Report
+                                </a>
+                                <button id="play-voice-btn" class="btn btn-secondary" type="button">
+                                    🔊 Play Voice Summary
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="voice-player-box" class="voice-box hidden">
+                            <div class="voice-box-top">
+                                <strong id="voice-status-label">Offline Voice Summary</strong>
+                                <span id="voice-engine-badge" class="badge badge-local">Local TTS</span>
+                            </div>
+                            <audio id="voice-audio-player" controls class="hidden"></audio>
+                            <p id="voice-spoken-text" class="muted-text"></p>
+                        </div>
+
+                        <div id="audit-sections" class="audit-sections"></div>
+                    </div>
+                </section>
+
+                <!-- VIEW 3: MEDICATION HISTORY -->
+                <section id="view-history" class="view-section">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h3>Medication Scan &amp; Audit History</h3>
+                                <p class="muted-text">Minimal metadata stored locally in SQLite (raw photographs are never stored here).</p>
+                            </div>
+                            <button id="refresh-history-btn" class="btn btn-secondary btn-sm" type="button">Refresh</button>
+                        </div>
+                        <div id="history-table-wrap" class="list-stack">
+                            <p class="muted-text">Loading history...</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW 4: SAFETY REPORTS -->
+                <section id="view-reports" class="view-section">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h3>Generated PDF Safety Reports</h3>
+                                <p class="muted-text">Exportable caregiver reports saved locally in <code>reports/</code>.</p>
+                            </div>
+                            <button id="refresh-reports-btn" class="btn btn-secondary btn-sm" type="button">Refresh</button>
+                        </div>
+                        <div id="reports-list-wrap" class="list-stack">
+                            <p class="muted-text">Loading reports...</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW 5: DRUG DATABASE -->
+                <section id="view-database" class="view-section">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h3>Local SQLite Drug Catalogue</h3>
+                                <p class="muted-text">Reference oral medications available offline for candidate matching and safety auditing.</p>
+                            </div>
+                            <div class="search-box">
+                                <input id="drug-search-input" type="search" placeholder="Search generic, brand, imprint, colour..." aria-label="Search drug database">
+                                <button id="drug-search-btn" class="btn btn-primary btn-sm" type="button">Search</button>
+                            </div>
+                        </div>
+                        <div class="drug-db-layout">
+                            <div id="drug-table-wrap" class="drug-grid">
+                                <p class="muted-text">Loading drug database...</p>
+                            </div>
+                            <aside id="drug-detail-panel" class="drug-detail-panel">
+                                <h4>Medication Detail</h4>
+                                <p class="muted-text">Select a medication card to view imprint, strength, drug class, and reference source.</p>
+                            </aside>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW 6: SETTINGS -->
+                <section id="view-settings" class="view-section">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <h3>System Readiness &amp; Privacy Configuration</h3>
+                                <p class="muted-text">Live subsystem status reported by <code>GET /api/health</code>.</p>
+                            </div>
+                            <button id="refresh-health-btn" class="btn btn-primary btn-sm" type="button">
+                                Refresh System Status
+                            </button>
+                        </div>
+                        <div id="health-error" class="alert alert-error hidden" role="alert"></div>
+                        <div id="components-grid" class="components-grid">
+                            <p class="muted-text">Loading subsystem status...</p>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3>Runtime Privacy &amp; Inference Policy</h3>
+                        <ul class="policy-list">
+                            <li><strong>Offline-First Execution:</strong> All computer vision, SQLite matching, interaction auditing, PDF generation, and TTS execute locally.</li>
+                            <li><strong>Image Retention Default:</strong> <code>RETAIN_UPLOADED_IMAGES={{ "true" if retain_images else "false" }}</code> (photos are discarded after inference by default).</li>
+                            <li><strong>Detection Confidence Threshold:</strong> <code>{{ confidence_threshold }}</code> (low-confidence predictions are flagged as uncertain).</li>
+                            <li><strong>Preferred Local SLM:</strong> <code>{{ ollama_model }}</code> on localhost only (falls back to deterministic rule-based explanations when Ollama is offline).</li>
+                            <li><strong>YOLO Model Weights Path:</strong> Place exported YOLOv8n/YOLO11n ONNX model at <code>app/weights/best.onnx</code> and class map at <code>app/weights/classes.json</code>.</li>
+                        </ul>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', path='js/app.js') }}" defer></script>
+    <script src="{{ url_for('static', path='js/dashboard.js') }}" defer></script>
+</body>
+</html>

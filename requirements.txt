@@ -1,19 +1,31 @@
+# PillVision AI — Python Dependencies
+# Recommended Python: 3.11 or 3.12 for broadest PyTorch / ONNX Runtime wheel support.
 
-streamlit
-fastapi
-uvicorn[standard]
-python-multipart
-transformers
-ultralytics
-pandas
-numpy
-scikit-learn
-joblib
-pillow
-requests
-beautifulsoup4
-tldextract
-python-whois
-plotly
-matplotlib
-safetensors
+# --- Core Web Backend (Phase 1+) ---
+fastapi>=0.115.0,<0.136.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.9.0
+python-multipart>=0.0.12
+python-dotenv>=1.0.1
+Jinja2>=3.1.4
+SQLAlchemy>=2.0.35
+
+# --- Image Processing & Computer Vision (Phase 3) ---
+pillow>=10.4.0
+numpy>=1.26.4
+opencv-python-headless>=4.10.0.84
+onnxruntime>=1.19.0
+# Optional for model training / ONNX export (scripts/ only):
+# torch>=2.4.0
+# ultralytics>=8.3.0
+
+# --- Local SLM & HTTP Client (Phase 6 / Testing) ---
+requests>=2.32.3
+httpx>=0.27.2
+
+# --- Reports & Offline Voice (Phase 7) ---
+reportlab>=4.2.5
+pyttsx3>=2.98
+
+# --- Testing (Phase 1+) ---
+pytest>=8.3.3

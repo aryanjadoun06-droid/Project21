@@ -1,11 +1,38 @@
+# Python environments and caches
 .venv/
 venv/
+env/
 __pycache__/
 *.py[cod]
-dataset/
-runs/
-wandb/
-.ipynb_checkpoints/
-*.log
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment variables
 .env
+.env*
+!.env.example
+
+# Runtime artifacts, temporary uploads, and generated reports
+reports/*.pdf
+app/data/tmp/
+app/data/*.db
+!app/data/.gitkeep
+
+# Model weights & training runs (keep README/classes/trained ONNX, ignore raw checkpoints)
+app/weights/*.onnx
+!app/weights/best.onnx
+app/weights/*.pt
+datasets/
+runs/
+*.pt
+
+# Vercel local state
+.vercel/
+
+# IDE and OS files
 .vscode/
+.idea/
+.DS_Store
+Thumbs.db

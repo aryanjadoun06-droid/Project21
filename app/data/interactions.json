@@ -1,0 +1,174 @@
+{
+  "metadata": {
+    "dataset_name": "PillVision Local Reference Drug Interaction Dataset",
+    "version": "1.0.0",
+    "scope": "Educational polypharmacy decision-support reference; not clinically validated.",
+    "default_missing_policy": "Interaction information unavailable"
+  },
+  "interactions": [
+    {
+      "drug_a": "Warfarin",
+      "drug_b": "Acetylsalicylic Acid",
+      "severity": "Severe",
+      "description": "Combined anticoagulant and antiplatelet effects significantly increase the risk of gastrointestinal and intracranial bleeding.",
+      "evidence_source": "FDA DailyMed Warfarin Sodium Label / Antithrombotic Guidelines",
+      "recommended_action": "Contact the prescribing physician or pharmacist immediately before co-administering unless explicitly prescribed together with INR monitoring.",
+      "schedule_conflict": false
+    },
+    {
+      "drug_a": "Warfarin",
+      "drug_b": "Ibuprofen",
+      "severity": "Severe",
+      "description": "NSAIDs inhibit platelet aggregation, irritate gastric mucosa, and can elevate bleeding risk when combined with Warfarin.",
+      "evidence_source": "FDA DailyMed Warfarin & Ibuprofen Prescribing Information",
+      "recommended_action": "Verify with a pharmacist or physician; avoid unprescribed OTC NSAID use alongside Warfarin.",
+      "schedule_conflict": false
+    },
+    {
+      "drug_a": "Warfarin",
+      "drug_b": "Amiodarone",
+      "severity": "Severe",
+      "description": "Amiodarone inhibits CYP2C9 metabolism of Warfarin, often causing pronounced elevation in INR and bleeding risk.",
+      "evidence_source": "FDA DailyMed Amiodarone / Warfarin Interaction Warnings",
+      "recommended_action": "Pharmacist/physician verification required; frequent INR monitoring is standard when combined.",
+      "schedule_conflict": false
+    },
+    {
+      "drug_a": "Warfarin",
+      "drug_b": "Acetaminophen",
+      "severity": "Moderate",
+      "description": "High or prolonged daily doses of Acetaminophen may potentiate the anticoagulant effect of Warfarin and raise INR.",
+      "evidence_source": "FDA Drug Interaction Reference / Clinical Pharmacology Monograph",
+      "recommended_action": "Confirm total daily Acetaminophen limit and monitoring plan with the pharmacist.",
+      "schedule_conflict": false
+    },
+    {
+      "drug_a": "Clopidogrel",
+      "drug_b": "Omeprazole",
+      "severity": "Severe",
+      "description": "Omeprazole inhibits CYP2C19 conversion of Clopidogrel to its active metabolite, potentially reducing antiplatelet protection.",
+      "evidence_source": "FDA Boxed/Label Communication on Clopidogrel and Omeprazole",
+      "recommended_action": "Ask the prescribing doctor or pharmacist whether an alternative acid reducer without CYP2C19 inhibition is appropriate.",
+      "schedule_conflict": false
+    },
+    {
+      "drug_a": "Clopidogrel",
+      "drug_b": "Acetylsalicylic Acid",
+      "severity": "Moderate",
+      "description": "Dual antiplatelet therapy increases bleeding risk, though it is sometimes intentionally prescribed after cardiac events.",
+      "evidence_source": "ACC/AHA Antiplatelet Therapy Reference",
+      "recommended_action": "Verify that dual antiplatelet therapy is currently intended by the cardiologist/physician and watch for bruising or bleeding.",
+      "schedule_conflict": false
+    },
+    {
+      "drug_a": "Lisinopril",
+      "drug_b": "Ibuprofen",
+      "severity": "Moderate",
+      "description": "NSAIDs may blunt the blood-pressure-lowering effect of ACE inhibitors and increase risk of acute kidney injury, especially in older adults or dehydrated patients.",
+      "evidence_source": "FDA ACE Inhibitor & NSAID Prescribing Information",
+      "recommended_action": "Consult the physician or pharmacist regarding blood pressure and kidney-safe pain alternatives.",
+      "schedule_conflict": false
+    },
+    {
+      "drug_a": "Lisinopril",
+      "drug_b": "Furosemide",
+      "severity": "Moderate",
+      "description": "Co-administration can cause additive blood pressure lowering (first-dose hypotension) or electrolyte shifts if volume-depleted.",
+      "evidence_source": "FDA Lisinopril Label Reference",
+      "recommended_action": "Confirm regimen with care team and monitor for dizziness upon standing.",
+      "schedule_conflict": false
+    },
+    {
+      "drug_a": "Furosemide",
+      "drug_b": "Digoxin",
+      "severity": "Severe",
+      "description": "Loop diuretics can cause potassium and magnesium depletion, increasing susceptibility to Digoxin toxicity and arrhythmias.",
+      "evidence_source": "FDA Digoxin Prescribing Information",
+      "recommended_action": "Verify electrolyte monitoring and current Digoxin plan with the physician or pharmacist.",
+      "schedule_conflict": false
+    },
+    {
+      "drug_a": "Amiodarone",
+      "drug_b": "Digoxin",
+      "severity": "Severe",
+      "description": "Amiodarone reduces renal and non-renal clearance of Digoxin, elevating serum Digoxin concentrations and toxicity risk.",
+      "evidence_source": "FDA Amiodarone / Digoxin Label Reference",
+      "recommended_action": "Immediate pharmacist/physician verification required to confirm dose adjustments and monitoring.",
+      "schedule_conflict": false
+    },
+    {
+      "drug_a": "Amiodarone",
+      "drug_b": "Simvastatin",
+      "severity": "Severe",
+      "description": "Amiodarone inhibits CYP3A4 metabolism of Simvastatin, elevating risk of myopathy and rhabdomyolysis.",
+      "evidence_source": "FDA Drug Safety Communication: Simvastatin & Amiodarone",
+      "recommended_action": "Confirm statin choice and safety limits with the prescribing clinician or pharmacist.",
+      "schedule_conflict": false
+    },
+    {
+      "drug_a": "Amlodipine",
+      "drug_b": "Simvastatin",
+      "severity": "Moderate",
+      "description": "Amlodipine increases systemic exposure to Simvastatin, elevating muscle-toxicity risk at higher Simvastatin strengths.",
+      "evidence_source": "FDA Drug Safety Communication: Simvastatin & Amlodipine",
+      "recommended_action": "Verify prescribed Simvastatin strength limit with a pharmacist.",
+      "schedule_conflict": false
+    },
+    {
+      "drug_a": "Amiodarone",
+      "drug_b": "Metoprolol",
+      "severity": "Moderate",
+      "description": "Additive slowing of heart rate and AV nodal conduction can cause excessive bradycardia or hypotension.",
+      "evidence_source": "FDA Amiodarone Prescribing Information",
+      "recommended_action": "Verify heart rate monitoring instructions with the physician.",
+      "schedule_conflict": false
+    },
+    {
+      "drug_a": "Acetylsalicylic Acid",
+      "drug_b": "Ibuprofen",
+      "severity": "Moderate",
+      "description": "Ibuprofen can interfere with the cardioprotective antiplatelet effect of low-dose Aspirin and increase GI bleeding risk.",
+      "evidence_source": "FDA Information for Healthcare Professionals: Concomitant Ibuprofen & Aspirin",
+      "recommended_action": "Consult a pharmacist regarding separation timing or alternative pain management.",
+      "schedule_conflict": true,
+      "timing_rule": "Taking Ibuprofen and immediate-release low-dose Aspirin in the same slot can blunt Aspirin's antiplatelet effect."
+    },
+    {
+      "drug_a": "Levothyroxine",
+      "drug_b": "Omeprazole",
+      "severity": "Minor",
+      "description": "Proton pump inhibitors raise gastric pH and may reduce oral absorption of Levothyroxine when taken together.",
+      "evidence_source": "FDA Levothyroxine Label Reference",
+      "recommended_action": "Confirm spacing between Levothyroxine (empty stomach) and acid-suppressing therapy with a pharmacist.",
+      "schedule_conflict": true,
+      "timing_rule": "Levothyroxine absorption may be reduced if taken in the same time slot as Omeprazole."
+    },
+    {
+      "drug_a": "Metformin",
+      "drug_b": "Furosemide",
+      "severity": "Minor",
+      "description": "Furosemide can modestly increase plasma Metformin concentrations; renal function should be periodically reviewed.",
+      "evidence_source": "FDA Metformin Prescribing Information",
+      "recommended_action": "Mention combination during routine primary care/pharmacy review.",
+      "schedule_conflict": false
+    },
+    {
+      "drug_a": "Ciprofloxacin",
+      "drug_b": "Warfarin",
+      "severity": "Severe",
+      "description": "Ciprofloxacin can inhibit Warfarin metabolism and alter gut flora vitamin K production, significantly raising INR and bleeding risk.",
+      "evidence_source": "FDA Cipro & Warfarin Prescribing Information",
+      "recommended_action": "Contact the prescribing clinician or pharmacist promptly for INR monitoring.",
+      "schedule_conflict": false
+    },
+    {
+      "drug_a": "Ciprofloxacin",
+      "drug_b": "Ibuprofen",
+      "severity": "Moderate",
+      "description": "Co-administration of fluoroquinolones with NSAIDs can increase risk of central nervous system stimulation.",
+      "evidence_source": "FDA Ciprofloxacin Drug Interaction Label",
+      "recommended_action": "Verify analgesic choice with the prescribing physician or pharmacist during antibiotic therapy.",
+      "schedule_conflict": false
+    }
+  ]
+}
