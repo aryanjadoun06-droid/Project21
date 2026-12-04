@@ -1,662 +1,623 @@
-
-import streamlit as st
-import requests
-import pandas as pd
-import plotly.graph_objects as go
+import hashlib
 from datetime import datetime
+from urllib.parse import urlparse
 
-# ---------------- CONFIGURATION ----------------
+import pandas as pd
+import requests
+import streamlit as st
+
 
 API_URL = "http://127.0.0.1:8000/analyze"
+MAX_SCREENSHOT_BYTES = 10 * 1024 * 1024
+
+RISK_LABELS = {
+    "HIGH": ("High Risk — Be Careful", "red", ":material/warning:"),
+    "MEDIUM": ("Suspicious — Check Carefully", "orange", ":material/error:"),
+    "LOW": ("No Major Warning Signs Detected", "green", ":material/check_circle:"),
+}
+
 
 st.set_page_config(
-    page_title="Project 21 | Security Operations",
-    page_icon="🛡️",
+    page_title="TrustLens | Stay Safe Before You Click",
+    page_icon=":material/verified_user:",
     layout="wide",
-    initial_sidebar_state="expanded"
 )
+st.logo(":material/verified_user:", size="large")
 
 if "history" not in st.session_state:
     st.session_state.history = []
-
 if "latest_result" not in st.session_state:
     st.session_state.latest_result = None
-
-# ---------------- CUSTOM CSS ----------------
-
-st.markdown("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
-
-html, body, [class*="css"] {
-    font-family: 'DM Sans', sans-serif;
-}
-
-.stApp {
-    background: #0b1120;
-    color: #e5eaf3;
-}
-
-[data-testid="stSidebar"] {
-    background: #101a2b;
-    border-right: 1px solid #243249;
-}
-
-[data-testid="stSidebar"] * {
-    color: #dce5f2;
-}
-
-h1, h2, h3 {
-    font-family: 'Space Grotesk', sans-serif !important;
-    color: #edf3fc !important;
-}
-
-p, label {
-    color: #b8c5d8;
-}
-
-.p21-brand {
-    font-family: 'Space Grotesk', sans-serif;
-    font-size: 25px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    color: #f1f5fb;
-}
-
-.p21-subtitle {
-    color: #8ea1bb;
-    font-size: 12px;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
-}
-
-.p21-line {
-    border-bottom: 1px solid #26364d;
-    margin: 18px 0;
-}
-
-.p21-card {
-    background: #121e30;
-    border: 1px solid #26364d;
-    border-radius: 10px;
-    padding: 19px;
-    min-height: 112px;
-}
-
-.p21-card-label {
-    font-size: 12px;
-    color: #8ea1bb;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-}
-
-.p21-card-value {
-    font-size: 25px;
-    font-weight: 700;
-    color: #f2f6fc;
-    margin-top: 9px;
-}
-
-.p21-muted {
-    color: #8ea1bb;
-    font-size: 13px;
-}
-
-.p21-section {
-    background: #121e30;
-    border: 1px solid #26364d;
-    border-radius: 10px;
-    padding: 20px;
-    margin-bottom: 16px;
-}
-
-.p21-status {
-    color: #71d6a2;
-    font-size: 12px;
-    font-weight: 600;
-}
-
-div.stButton > button {
-    background: #2563a6;
-    color: white;
-    border: 1px solid #367bbd;
-    border-radius: 7px;
-    font-weight: 600;
-    min-height: 43px;
-}
-
-div.stButton > button:hover {
-    background: #347bc0;
-    border-color: #5796d0;
-    color: white;
-}
-
-.stTextInput input, .stTextArea textarea {
-    background: #101a2b;
-    color: #e5eaf3;
-    border: 1px solid #30435e;
-    border-radius: 7px;
-}
-
-[data-testid="stMetric"] {
-    background: #121e30;
-    border: 1px solid #26364d;
-    padding: 16px;
-    border-radius: 9px;
-}
-
-[data-testid="stMetricValue"] {
-    color: #f2f6fc;
-}
-
-hr {
-    border-color: #26364d;
-}
-
-</style>
-""", unsafe_allow_html=True)
+if "latest_result_signature" not in st.session_state:
+    st.session_state.latest_result_signature = None
 
 
-# ---------------- HELPER FUNCTIONS ----------------
-
-def card(label, value, note=""):
-    st.markdown(f"""
-    <div class="p21-card">
-        <div class="p21-card-label">{label}</div>
-        <div class="p21-card-value">{value}</div>
-        <div class="p21-muted">{note}</div>
-    </div>
-    """, unsafe_allow_html=True)
+def page_intro(title, description, icon):
+    st.title(title, icon=icon)
+    st.write(description)
 
 
-def risk_gauge(score, level):
-    if level == "HIGH":
-        color = "#e46c6c"
-    elif level == "MEDIUM":
-        color = "#e5ad55"
-    else:
-        color = "#55c99a"
-
-    fig = go.Figure(go.Indicator(
-        mode="gauge+number",
-        value=score,
-        number={
-            "suffix": "/100",
-            "font": {"size": 34, "color": "#edf3fc"}
-        },
-        title={
-            "text": f"FINAL RISK SCORE · {level}",
-            "font": {"size": 15, "color": "#aabbd0"}
-        },
-        gauge={
-            "axis": {
-                "range": [0, 100],
-                "tickcolor": "#8ea1bb",
-                "tickfont": {"color": "#8ea1bb"}
-            },
-            "bar": {"color": color, "thickness": 0.25},
-            "bgcolor": "#121e30",
-            "borderwidth": 0,
-            "steps": [
-                {"range": [0, 35], "color": "#183b35"},
-                {"range": [35, 70], "color": "#463922"},
-                {"range": [70, 100], "color": "#48292e"}
-            ]
-        }
-    ))
-
-    fig.update_layout(
-        height=270,
-        margin=dict(l=25, r=25, t=65, b=15),
-        paper_bgcolor="#121e30",
-        font={"color": "#edf3fc"}
+def risk_label(level):
+    return RISK_LABELS.get(
+        str(level).upper(),
+        ("Assessment available", "blue", ":material/info:"),
     )
 
-    return fig
+
+def current_input_signature(subject, body, url, screenshot):
+    screenshot_hash = None
+    if screenshot is not None:
+        screenshot_hash = hashlib.sha256(screenshot.getvalue()).hexdigest()
+    return (subject, body, url, screenshot_hash)
+
+
+def valid_website_address(value):
+    address = value.strip()
+    if not address or any(character.isspace() for character in address):
+        return False
+
+    candidate = address if "://" in address else f"http://{address}"
+    try:
+        parsed = urlparse(candidate)
+        return parsed.scheme.lower() in {"http", "https"} and bool(parsed.hostname)
+    except ValueError:
+        return False
+
+
+def scan_error_message(status_code):
+    if status_code == 413:
+        return "The screenshot is too large. Choose an image under 10 MB and try again."
+    if status_code == 400:
+        return (
+            "The service could not analyze this content. Check the website address "
+            "and make sure the screenshot is a readable image."
+        )
+    if status_code == 422:
+        return "Some scan details could not be read. Review the fields and try again."
+    if status_code >= 500:
+        return "The analysis service encountered a problem. Please try again shortly."
+    return "The scan could not be completed. Please review your inputs and try again."
+
+
+def normalized_history():
+    records = []
+    for item in st.session_state.history:
+        level = str(item.get("risk", "")).upper()
+        label, _, _ = risk_label(level)
+        records.append(
+            {
+                "Date and time": item.get("date") or item.get("time", "—"),
+                "Scan type": item.get("scan_type") or item.get("inputs", "—"),
+                "Result": label,
+                "Overall risk score": item.get("score", "—"),
+            }
+        )
+    return pd.DataFrame(
+        records,
+        columns=["Date and time", "Scan type", "Result", "Overall risk score"],
+    )
+
+
+def render_module_status(data, description):
+    if data is None:
+        st.caption("Not checked")
+        return False
+    if not isinstance(data, dict) or data.get("error"):
+        st.caption("Could not check this input")
+        st.write(description)
+        return False
+    return True
+
+
+def render_email_findings(email):
+    st.subheader("Email safety check", icon=":material/mail:")
+    if not render_module_status(
+        email, "Review the email fields and run the check again."
+    ):
+        return
+
+    prediction = str(email.get("prediction", "")).upper()
+    phishing_probability = email.get("phishing_probability")
+    if prediction == "PHISHING":
+        st.badge("Suspicious patterns detected", icon=":material/warning:", color="red")
+    elif prediction == "LEGITIMATE":
+        st.badge("No major email warning signs detected", icon=":material/check:", color="green")
+    else:
+        st.badge("Email check completed", icon=":material/info:", color="blue")
+
+    if phishing_probability is not None:
+        st.metric("Email model estimate", f"{float(phishing_probability) * 100:.1f}%")
+        st.caption("This estimate applies to the email only, not the overall risk score.")
+
+
+def render_link_findings(url_result):
+    st.subheader("Link safety check", icon=":material/link:")
+    if not render_module_status(
+        url_result, "Review the web address and run the check again."
+    ):
+        return
+
+    label, color, icon = risk_label(url_result.get("risk_level"))
+    st.badge(label, icon=icon, color=color)
+    st.metric("Link indicator score", f"{url_result.get('risk_score', '—')} / 100")
+    domain = url_result.get("domain")
+    if domain:
+        st.caption(f"Website checked: {domain}")
+
+    findings = url_result.get("findings") or []
+    if findings:
+        st.write("What the link check noticed:")
+        for finding in findings:
+            st.markdown(f"- {finding}")
+    else:
+        st.caption("No heuristic warning signs were found in this link.")
+
+
+def render_screenshot_findings(vision):
+    st.subheader("Screenshot check", icon=":material/image_search:")
+    if not render_module_status(
+        vision, "Choose a PNG, JPG, JPEG, WEBP, or BMP screenshot and try again."
+    ):
+        return
+
+    label, color, icon = risk_label(vision.get("risk_level"))
+    st.badge(label, icon=icon, color=color)
+    st.metric("Screenshot indicator score", f"{vision.get('risk_score', '—')} / 100")
+
+    findings = vision.get("findings") or []
+    if findings:
+        st.write("What the screenshot check noticed:")
+        for finding in findings:
+            st.markdown(f"- {finding}")
+    else:
+        st.caption("No strong warning signs were found in the text that could be read.")
+
+    extracted_text = vision.get("extracted_text", "")
+    with st.expander("Text found in the screenshot", icon=":material/text_snippet:"):
+        st.text(extracted_text or "No text was extracted from this screenshot.")
 
 
 def show_analysis(result):
-    fusion = result["fusion_analysis"]
-
-    score = fusion["final_risk_score"]
-    level = fusion["risk_level"]
-
-    st.markdown("## Threat Assessment")
-
-    left, right = st.columns([1, 1])
-
-    with left:
-        st.plotly_chart(
-            risk_gauge(score, level),
-            use_container_width=True
+    fusion = result.get("fusion_analysis") or {}
+    if "final_risk_score" not in fusion:
+        st.error(
+            "The analysis service returned an incomplete result. Please try the scan again.",
+            title="Result unavailable",
         )
+        return
 
-    with right:
-        st.markdown("### Assessment Summary")
+    level = str(fusion.get("risk_level", "")).upper()
+    label, color, icon = risk_label(level)
+    score = float(fusion["final_risk_score"])
 
-        if level == "HIGH":
-            st.error(f" HIGH RISK — {fusion['message']}")
-        elif level == "MEDIUM":
-            st.warning(f" MEDIUM RISK — {fusion['message']}")
-        else:
-            st.success(f" LOW RISK — {fusion['message']}")
-
-        st.metric("Analysis signals", fusion["analysis_count"])
-
-        st.caption(
-            "The risk score is a heuristic assessment index, "
-            "not a calibrated probability of an attack."
-        )
-
-    st.markdown("---")
-    st.markdown("## Model Analysis")
-
-    email = result.get("email_analysis")
-    url = result.get("url_analysis")
-    vision = result.get("vision_analysis")
-
-    c1, c2, c3 = st.columns(3)
-
-    with c1:
-        st.markdown("### Email Intelligence")
-        if email:
-            st.metric("Prediction", email["prediction"])
-            st.metric(
-                "Phishing probability",
-                f"{email['phishing_probability'] * 100:.2f}%"
-            )
-            st.caption(f"Device: {email['device']}")
-        else:
-            st.info("No email input provided.")
-
-    with c2:
-        st.markdown("### URL Intelligence")
-        if url:
-            st.metric("URL risk score", f"{url['risk_score']}/100")
-            st.write("**Risk level:**", url["risk_level"])
-            st.write("**Domain:**", url["domain"])
-
-            if url["findings"]:
-                st.write("**Findings**")
-                for finding in url["findings"]:
-                    st.write(f"• {finding}")
-            else:
-                st.caption("No heuristic indicators found.")
-        else:
-            st.info("No URL provided.")
-
-    with c3:
-        st.markdown("### Visual Intelligence")
-        if vision:
-            st.metric("Vision risk score", f"{vision['risk_score']}/100")
-            st.write("**Risk level:**", vision["risk_level"])
-            st.write("**OCR status:**", vision["ocr_status"])
-
-            if vision["findings"]:
-                st.write("**Findings**")
-                for finding in vision["findings"]:
-                    st.write(f"• {finding}")
-            else:
-                st.caption("No strong OCR indicators found.")
-        else:
-            st.info("No screenshot provided.")
-
-    if vision:
-        with st.expander("Extracted screenshot text"):
-            st.text(vision["extracted_text"] or "No text extracted.")
-
-        with st.expander("Detected visual objects"):
-            st.json(vision["detected_objects"])
-
-    st.markdown("---")
-    st.markdown("## Fusion Engine")
-
-    signals = fusion["signals_used"]
-
-    signal_df = pd.DataFrame([
-        {
-            "Module": item["source"],
-            "Risk Score": item["score"],
-            "Base Weight": item["base_weight"],
-            "Effective Weight": item["effective_weight"]
+    st.header("Your safety report", icon=":material/assessment:")
+    left, right = st.columns([1, 2])
+    with left.container(border=True):
+        st.caption("Overall risk assessment")
+        st.badge(label, icon=icon, color=color)
+        st.metric("Overall risk score", f"{score:.1f} / 100")
+        st.caption("This is an assessment score, not the probability of an attack.")
+    with right.container(border=True):
+        st.subheader("What this means")
+        summaries = {
+            "HIGH": "The checks found strong warning signs in the information you shared. Pause before clicking, replying, or entering details.",
+            "MEDIUM": "Some details deserve a closer look. Verify the sender or website through a trusted channel before continuing.",
+            "LOW": "The checks found few major warning signs in the information you shared. A low score does not guarantee that it is safe.",
         }
-        for item in signals
-    ])
+        st.write(summaries.get(level, fusion.get("message", "Review the findings below.")))
 
-    st.dataframe(
-        signal_df,
-        use_container_width=True,
-        hide_index=True
-    )
+    st.subheader("Checks that ran")
+    email = result.get("email_analysis")
+    url_result = result.get("url_analysis")
+    vision = result.get("vision_analysis")
+    with st.grid(3, min_column_width=250):
+        with st.container(border=True, height="stretch"):
+            render_email_findings(email)
+        with st.container(border=True, height="stretch"):
+            render_link_findings(url_result)
+        with st.container(border=True, height="stretch"):
+            render_screenshot_findings(vision)
 
-    # ======================================
-    # QWEN3 AI ANALYST REPORT
-    # ======================================
-
-    st.markdown("---")
-    st.markdown("## AI Analyst Report")
-
-    llm = result.get("llm_explanation")
-
-    if llm and llm.get("status") == "SUCCESS":
-
-        st.caption(
-            f"Generated locally using {llm.get('model', 'Qwen')}"
-        )
-
-        st.markdown(
-            """
-            <div class="p21-section">
-                <div class="p21-status">
-                    ● AI ANALYST REPORT GENERATED
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
-
-        st.markdown(
-            llm.get("explanation", "No explanation generated.")
-        )
-
-    elif llm:
-
-        st.warning(
-            f"AI explanation unavailable: "
-            f"{llm.get('error', 'Unknown error')}"
-        )
-
-    else:
-
-        st.info("AI Analyst Report was not returned by the API.")
-
-    with st.expander("Complete API response"):
-        st.json(result)
-
-
-# ---------------- SIDEBAR ----------------
-
-with st.sidebar:
-    st.markdown('<div class="p21-brand">PROJECT 21</div>',
-                unsafe_allow_html=True)
-    st.markdown(
-        '<div class="p21-subtitle">Security Intelligence Platform</div>',
-        unsafe_allow_html=True
-    )
-
-    st.markdown('<div class="p21-line"></div>',
-                unsafe_allow_html=True)
-
-    page = st.radio(
-        "NAVIGATION",
-        ["Overview", "Threat Analysis", "Scan History"],
-        label_visibility="visible"
-    )
-
-    st.markdown('<div class="p21-line"></div>',
-                unsafe_allow_html=True)
-
-    st.markdown("**SYSTEM STATUS**")
-
-    st.markdown(
-        '<div class="p21-status">● APPLICATION ACTIVE</div>',
-        unsafe_allow_html=True
-    )
-
-    st.caption("API endpoint: 127.0.0.1:8000")
-    st.caption("AI inference: Local environment")
-
-    st.markdown('<div class="p21-line"></div>',
-                unsafe_allow_html=True)
-
-    st.caption("Project 21 · Multimodal Phishing Detection")
-    st.caption("Academic prototype · Version 1.0")
-
-
-# ---------------- OVERVIEW PAGE ----------------
-
-if page == "Overview":
-
-    st.markdown("# Security Operations Center")
-    st.markdown(
-        "Centralized monitoring and analysis of suspicious "
-        "emails, URLs and website screenshots."
-    )
-
-    st.markdown('<div class="p21-line"></div>',
-                unsafe_allow_html=True)
-
-    history = st.session_state.history
-
-    total = len(history)
-    high = sum(1 for x in history if x["risk"] == "HIGH")
-    medium = sum(1 for x in history if x["risk"] == "MEDIUM")
-    low = sum(1 for x in history if x["risk"] == "LOW")
-
-    a, b, c, d = st.columns(4)
-
-    with a:
-        card("Total scans", total, "Current session")
-    with b:
-        card("High risk", high, "Current session")
-    with c:
-        card("Medium risk", medium, "Current session")
-    with d:
-        card("Low risk", low, "Current session")
-
-    st.markdown("")
-    st.markdown("## Platform Modules")
-
-    m1, m2 = st.columns(2)
-
-    with m1:
-        st.markdown("""
-        <div class="p21-section">
-        <h3>Email Intelligence</h3>
-        <p>DistilBERT-based email classification and phishing probability analysis.</p>
-        <span class="p21-status">● INTEGRATED</span>
-        </div>
-        """, unsafe_allow_html=True)
-
-        st.markdown("""
-        <div class="p21-section">
-        <h3>Visual Intelligence</h3>
-        <p>YOLO object detection and OCR-based screenshot text inspection.</p>
-        <span class="p21-status">● INTEGRATED</span>
-        </div>
-        """, unsafe_allow_html=True)
-
-    with m2:
-        st.markdown("""
-        <div class="p21-section">
-        <h3>URL Intelligence</h3>
-        <p>Heuristic URL analysis for suspicious patterns and domain indicators.</p>
-        <span class="p21-status">● INTEGRATED</span>
-        </div>
-        """, unsafe_allow_html=True)
-
-        st.markdown("""
-        <div class="p21-section">
-        <h3>Multimodal Fusion</h3>
-        <p>Combines available analysis signals into a unified risk assessment.</p>
-        <span class="p21-status">● INTEGRATED</span>
-        </div>
-        """, unsafe_allow_html=True)
-
-    st.markdown("## Recent Activity")
-
-    if history:
-        df = pd.DataFrame(history)
-        st.dataframe(
-            df[["time", "risk", "score", "inputs"]],
-            use_container_width=True,
-            hide_index=True
-        )
-    else:
-        st.info("No scans recorded in this session. Open Threat Analysis to begin.")
-
-
-# ---------------- THREAT ANALYSIS PAGE ----------------
-
-elif page == "Threat Analysis":
-
-    st.markdown("# Threat Analysis")
-    st.markdown(
-        "Submit suspicious content for multimodal security analysis."
-    )
-
-    st.markdown('<div class="p21-line"></div>',
-                unsafe_allow_html=True)
-
-    with st.form("analysis_form"):
-
-        st.markdown("### 01 — Email Information")
-
-        subject = st.text_input(
-            "Email subject",
-            placeholder="Example: Urgent account verification required"
-        )
-
-        body = st.text_area(
-            "Email body",
-            placeholder="Paste the suspicious email content here...",
-            height=140
-        )
-
-        st.markdown("### 02 — Website Information")
-
-        url = st.text_input(
-            "Website URL",
-            placeholder="https://example.com/login"
-        )
-
-        st.markdown("### 03 — Visual Evidence")
-
-        screenshot = st.file_uploader(
-            "Upload website screenshot",
-            type=["png", "jpg", "jpeg", "webp", "bmp"]
-        )
-
-        submitted = st.form_submit_button(
-            "RUN SECURITY ANALYSIS",
-            use_container_width=True
-        )
-
-    if submitted:
-
-        if not subject.strip() and not body.strip() and not url.strip() and screenshot is None:
-            st.warning("Provide at least one input before starting analysis.")
-
+    st.subheader("AI safety explanation", icon=":material/auto_awesome:")
+    llm = result.get("llm_explanation") or {}
+    with st.container(border=True):
+        if llm.get("status") == "SUCCESS" and llm.get("explanation"):
+            st.markdown(llm["explanation"])
         else:
-            data = {
-                "subject": subject,
-                "body": body,
-                "url": url
-            }
+            st.info(
+                "An AI explanation was not available for this scan. The assessment and "
+                "findings above are still shown."
+            )
 
+    st.subheader("What to do next", icon=":material/checklist:")
+    st.markdown(
+        "- Do not click suspicious links or open unexpected attachments.\n"
+        "- Never share an OTP or password in response to a message.\n"
+        "- Verify the sender using contact details from an official source.\n"
+        "- Avoid entering payment information until you have checked the website independently."
+    )
+    st.caption("TrustLens can make mistakes. Use these findings as guidance, not a guarantee.")
+
+    with st.expander("Technical details", icon=":material/tune:"):
+        st.write("- Email AI Check: DistilBERT email classification")
+        st.write("- Link Safety Check: heuristic URL analysis")
+        st.write("- Screenshot AI Check: YOLO object detection and OCR")
+        st.write("- Overall Risk Assessment: combines the available analysis signals")
+        model_name = llm.get("model")
+        st.write(f"- AI Safety Explanation: {model_name or 'Qwen3'}")
+        if llm.get("status") != "SUCCESS" and llm.get("error"):
+            st.caption(f"Explanation status: {llm['error']}")
+
+        signals = fusion.get("signals_used") or []
+        if signals:
+            signal_table = pd.DataFrame(
+                [
+                    {
+                        "Analysis module": signal.get("source", "—"),
+                        "Signal score": signal.get("score", "—"),
+                        "Base weight": signal.get("base_weight", "—"),
+                        "Share of overall score": signal.get("effective_weight", "—"),
+                    }
+                    for signal in signals
+                ]
+            )
+            st.dataframe(
+                signal_table,
+                hide_index=True,
+                alt="Analysis scores and weights used to calculate the overall risk assessment.",
+            )
+
+        if vision and isinstance(vision, dict) and not vision.get("error"):
+            objects = vision.get("detected_objects") or []
+            st.caption(f"Objects detected in the screenshot: {len(objects)}")
+
+
+def home_page():
+    with st.container(border=True):
+        st.caption("YOUR AI-POWERED DIGITAL SAFETY ASSISTANT")
+        st.title("Stay Safe Before You Click.")
+        st.write("Check suspicious emails, links and websites with AI in seconds.")
+        if st.button(
+            "Check something now",
+            key="home_check_button",
+            type="primary",
+            icon=":material/arrow_forward:",
+        ):
+            st.switch_page(CHECK_PAGE)
+        st.caption("A low-risk result does not guarantee that something is safe.")
+
+    st.header("What would you like to check?")
+    with st.grid(3, min_column_width=220):
+        for icon, title, description in [
+            (
+                ":material/mail:",
+                "Email safety check",
+                "Look for suspicious patterns in an email subject and message.",
+            ),
+            (
+                ":material/link:",
+                "Website link check",
+                "Review a web address for common warning signs.",
+            ),
+            (
+                ":material/image_search:",
+                "Screenshot check",
+                "Examine visible text and objects in a website screenshot.",
+            ),
+        ]:
+            with st.container(border=True, height="stretch"):
+                st.subheader(title, icon=icon)
+                st.write(description)
+
+    st.header("How TrustLens works")
+    with st.grid(3, min_column_width=220):
+        steps = [
+            ("1. Share", "Submit an email, a link, a screenshot, or combine them."),
+            ("2. Check", "AI reviews the evidence available in your submission."),
+            ("3. Review", "Get a plain-language assessment and practical next steps."),
+        ]
+        for title, description in steps:
+            with st.container(border=True, height="stretch"):
+                st.subheader(title)
+                st.write(description)
+
+    if st.session_state.history:
+        st.header("This session")
+        st.metric("Scans completed", len(st.session_state.history))
+        st.caption("Scan history is kept in this Streamlit session only.")
+        st.page_link(HISTORY_PAGE, label="View scan history", icon=":material/history:")
+
+
+def check_safety_page():
+    page_intro(
+        "Check safety",
+        "Add one or more kinds of evidence. TrustLens will check only the inputs you provide.",
+        ":material/search:",
+    )
+
+    with st.grid(3, min_column_width=260, gap="medium"):
+        with st.container(border=True, height="stretch"):
+            st.subheader("Check an email", icon=":material/mail:")
+            subject = st.text_input(
+                "Email subject",
+                placeholder="Example: Action needed to secure your account",
+                key="scan_subject",
+            )
+            body = st.text_area(
+                "Email message",
+                placeholder="Paste the message you want to check",
+                height=150,
+                key="scan_body",
+            )
+
+        with st.container(border=True, height="stretch"):
+            st.subheader("Check a website link", icon=":material/link:")
+            url = st.text_input(
+                "Website URL",
+                placeholder="https://example.com/sign-in",
+                key="scan_url",
+            )
+            st.caption("A domain such as example.com is also accepted.")
+
+        with st.container(border=True, height="stretch"):
+            st.subheader("Check a website screenshot", icon=":material/image_search:")
+            screenshot = st.file_uploader(
+                "Upload a website screenshot",
+                type=["png", "jpg", "jpeg", "webp", "bmp"],
+                max_upload_size=10,
+                key="scan_screenshot",
+                help="PNG, JPG, JPEG, WEBP, or BMP. Maximum size: 10 MB.",
+            )
+            if screenshot is not None:
+                st.image(
+                    screenshot,
+                    width="stretch",
+                    alt="Preview of the uploaded website screenshot.",
+                )
+            else:
+                st.caption("Add a screenshot to include the visual check.")
+
+    st.caption("You can provide an email, a link, a screenshot, or any combination.")
+    submitted = st.button(
+        "Check safety",
+        key="run_safety_check",
+        type="primary",
+        icon=":material/shield_with_heart:",
+        width="stretch",
+    )
+
+    signature = current_input_signature(subject, body, url, screenshot)
+    if submitted:
+        if not subject.strip() and not body.strip() and not url.strip() and screenshot is None:
+            st.warning(
+                "Add an email, a website link, or a screenshot before starting the check.",
+                title="Nothing to check yet",
+            )
+        elif url.strip() and not valid_website_address(url):
+            st.warning(
+                "Enter a valid website address, such as example.com or https://example.com.",
+                title="Check the website address",
+            )
+        elif screenshot is not None and len(screenshot.getvalue()) > MAX_SCREENSHOT_BYTES:
+            st.warning(
+                "Choose a screenshot under 10 MB and try again.",
+                title="Screenshot is too large",
+            )
+        else:
+            payload = {"subject": subject, "body": body, "url": url}
             files = None
-
-            if screenshot:
+            if screenshot is not None:
                 files = {
                     "screenshot": (
                         screenshot.name,
                         screenshot.getvalue(),
-                        screenshot.type
+                        screenshot.type or "image/png",
                     )
                 }
 
             try:
-                with st.spinner(
-                    "Processing inputs through the AI analysis pipeline..."
-                ):
+                with st.spinner("Checking the information you shared…"):
                     response = requests.post(
                         API_URL,
-                        data=data,
+                        data=payload,
                         files=files,
-                        timeout=180
+                        timeout=180,
                     )
 
-                if response.status_code == 200:
-
-                    result = response.json()
-
-                    st.session_state.latest_result = result
-
-                    fusion = result["fusion_analysis"]
-
-                    input_types = []
-                    if subject.strip() or body.strip():
-                        input_types.append("Email")
-                    if url.strip():
-                        input_types.append("URL")
-                    if screenshot:
-                        input_types.append("Screenshot")
-
-                    record = {
-                        "time": datetime.now().strftime("%d-%m-%Y %H:%M:%S"),
-                        "risk": fusion["risk_level"],
-                        "score": fusion["final_risk_score"],
-                        "inputs": ", ".join(input_types)
-                    }
-
-                    st.session_state.history.insert(0, record)
-
-                    st.success("Analysis completed successfully.")
-
-                    show_analysis(result)
-
+                if response.status_code != 200:
+                    st.error(
+                        scan_error_message(response.status_code),
+                        title="Check could not be completed",
+                    )
                 else:
-                    st.error(f"API returned error {response.status_code}")
-                    st.code(response.text)
-
+                    result = response.json()
+                    fusion = result.get("fusion_analysis") or {}
+                    if "final_risk_score" not in fusion:
+                        st.error(
+                            "The analysis service returned an incomplete result. Please try again.",
+                            title="Result unavailable",
+                        )
+                    else:
+                        st.session_state.latest_result = result
+                        st.session_state.latest_result_signature = signature
+                        input_types = []
+                        if subject.strip() or body.strip():
+                            input_types.append("Email")
+                        if url.strip():
+                            input_types.append("Website link")
+                        if screenshot is not None:
+                            input_types.append("Screenshot")
+                        st.session_state.history.insert(
+                            0,
+                            {
+                                "date": datetime.now().strftime("%d %b %Y, %I:%M %p"),
+                                "risk": str(fusion.get("risk_level", "")).upper(),
+                                "score": fusion.get("final_risk_score", "—"),
+                                "scan_type": " + ".join(input_types),
+                            },
+                        )
+                        st.success("Your safety report is ready.", icon=":material/check_circle:")
             except requests.exceptions.ConnectionError:
                 st.error(
-                    "Cannot connect to FastAPI. "
-                    "Make sure the backend is running."
+                    "TrustLens could not connect to the analysis service. Make sure the FastAPI backend is running, then try again.",
+                    title="Analysis service unavailable",
+                )
+            except requests.exceptions.Timeout:
+                st.error(
+                    "The check took too long to finish. Please try again.",
+                    title="Check timed out",
+                )
+            except requests.exceptions.RequestException:
+                st.error(
+                    "The analysis service could not complete the request. Please try again.",
+                    title="Check could not be completed",
+                )
+            except Exception:
+                st.error(
+                    "Something unexpected interrupted the check. Review your inputs and try again.",
+                    title="Check could not be completed",
                 )
 
-            except requests.exceptions.Timeout:
-                st.error("Analysis timed out. Please try again.")
+    latest_result = st.session_state.latest_result
+    if latest_result and st.session_state.latest_result_signature == signature:
+        show_analysis(latest_result)
+    elif latest_result:
+        st.info("Your inputs have changed since the last check. Run the check again for an updated report.")
 
-            except Exception as e:
-                st.error(f"Unexpected error: {e}")
+
+def scan_history_page():
+    page_intro(
+        "Scan history",
+        "Review the checks recorded during this Streamlit session.",
+        ":material/history:",
+    )
+    if not st.session_state.history:
+        st.info("No scans are recorded in this session yet.")
+        st.page_link(CHECK_PAGE, label="Check something now", icon=":material/arrow_forward:")
+        return
+
+    history = normalized_history()
+    st.dataframe(
+        history,
+        hide_index=True,
+        alt="Scans from this session, with their date, input types, result, and overall risk score.",
+    )
+    st.download_button(
+        "Download scan history CSV",
+        data=history.to_csv(index=False).encode("utf-8"),
+        file_name="trustlens_scan_history.csv",
+        mime="text/csv",
+        icon=":material/download:",
+    )
+    st.caption("History is kept in this session and is not permanent storage.")
+    if st.button("Clear session history", icon=":material/delete:"):
+        st.session_state.history = []
+        st.rerun()
 
 
-# ---------------- HISTORY PAGE ----------------
+def how_it_works_page():
+    page_intro(
+        "How it works",
+        "TrustLens checks the evidence you choose to share and explains the result in everyday language.",
+        ":material/lightbulb:",
+    )
+    with st.grid(2, min_column_width=260):
+        with st.container(border=True, height="stretch"):
+            st.subheader("Email messages", icon=":material/mail:")
+            st.write("AI looks for patterns in the subject and message that may be associated with phishing.")
+        with st.container(border=True, height="stretch"):
+            st.subheader("Website links", icon=":material/link:")
+            st.write("Link analysis reviews the address for common warning signs, such as unusual structure or insecure connections.")
+        with st.container(border=True, height="stretch"):
+            st.subheader("Website screenshots", icon=":material/image_search:")
+            st.write("Screenshot analysis reads visible text and identifies general objects in the image.")
+        with st.container(border=True, height="stretch"):
+            st.subheader("Overall risk assessment", icon=":material/assessment:")
+            st.write("Available signals are combined into one risk score. The score is an assessment index, not a calibrated probability.")
+        with st.container(border=True, height="stretch"):
+            st.subheader("AI safety explanation", icon=":material/auto_awesome:")
+            st.write("An AI-generated report summarizes the evidence that was available for the check.")
 
-elif page == "Scan History":
-
-    st.markdown("# Scan History")
+    st.header("What to keep in mind")
+    st.warning(
+        "AI checks can produce false positives and false negatives. A low-risk result does not guarantee that a message or website is safe.",
+        icon=":material/info:",
+    )
     st.markdown(
-        "Review analysis records created during the current application session."
+        "- Link analysis uses heuristics; it does not query a full domain reputation service.\n"
+        "- Screenshot object detection uses a general-purpose model, not a phishing-specific logo detector.\n"
+        "- A screenshot only shows what was visible in that image; it cannot confirm how a live website behaves.\n"
+        "- The assessment can only use the information included in your submission."
     )
 
-    st.markdown('<div class="p21-line"></div>',
-                unsafe_allow_html=True)
 
-    history = st.session_state.history
-
-    if history:
-        df = pd.DataFrame(history)
-
-        st.dataframe(
-            df,
-            use_container_width=True,
-            hide_index=True
+def about_page():
+    page_intro(
+        "About TrustLens",
+        "Your AI-powered digital safety assistant.",
+        ":material/verified_user:",
+    )
+    with st.container(border=True):
+        st.subheader("Stay Safe Before You Click.")
+        st.write(
+            "TrustLens helps people review suspicious emails, website links, and website screenshots without needing cybersecurity expertise. "
+            "It brings the available checks together and offers practical next steps."
         )
+    st.header("Use it as a guide")
+    st.write(
+        "TrustLens is an AI-assisted screening tool. It does not block websites, verify identities, or guarantee that content is safe. "
+        "When something feels unusual, confirm it through the organization’s official website or contact details."
+    )
+    st.caption("Scan history is available for the current session only.")
 
-        csv = df.to_csv(index=False).encode("utf-8")
 
-        st.download_button(
-            "Download scan history CSV",
-            data=csv,
-            file_name="project21_scan_history.csv",
-            mime="text/csv"
-        )
+HOME_PAGE = st.Page(
+    home_page,
+    title="Home",
+    icon=":material/home:",
+    url_path="home",
+    default=True,
+    help="Start here to check a suspicious email, link, or screenshot and see how TrustLens works.",
+)
+CHECK_PAGE = st.Page(
+    check_safety_page,
+    title="Check safety",
+    icon=":material/search:",
+    url_path="check-safety",
+    help="Submit one or more inputs and receive an overall assessment with findings and next steps.",
+)
+HISTORY_PAGE = st.Page(
+    scan_history_page,
+    title="Scan history",
+    icon=":material/history:",
+    url_path="scan-history",
+    help="Review and export scans recorded during this session.",
+)
+HOW_PAGE = st.Page(
+    how_it_works_page,
+    title="How it works",
+    icon=":material/lightbulb:",
+    url_path="how-it-works",
+    help="Learn what each check examines and understand the tool’s limitations.",
+)
+ABOUT_PAGE = st.Page(
+    about_page,
+    title="About TrustLens",
+    icon=":material/verified_user:",
+    url_path="about-trustlens",
+    help="Learn what TrustLens is designed to do and how to interpret its results.",
+)
 
-        if st.button("Clear session history"):
-            st.session_state.history = []
-            st.rerun()
+page = st.navigation(
+    [HOME_PAGE, CHECK_PAGE, HISTORY_PAGE, HOW_PAGE, ABOUT_PAGE],
+    position="sidebar",
+    expanded=True,
+)
+with st.sidebar:
+    st.markdown("### TrustLens")
+    st.caption("Stay safe before you click.")
+    st.caption("AI-powered digital safety assistant")
+    st.markdown("---")
+    st.caption("A low-risk result is not a guarantee of safety.")
 
-    else:
-        st.info("No scan history available yet.")
+page.run()

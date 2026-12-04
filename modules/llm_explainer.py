@@ -75,6 +75,7 @@ IMPORTANT RULES:
         "model": MODEL_NAME,
         "prompt": prompt,
         "stream": False,
+        "think": False,
         "options": {
             "temperature": 0.2,
             "num_predict": 500
